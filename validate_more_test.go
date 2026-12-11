@@ -55,6 +55,42 @@ func TestValidateSnapshot_ExploitabilityBounds(t *testing.T) {
 	}
 }
 
+// TestValidateSnapshot_EmptyEndpoints covers edges whose From/To are empty
+// strings (distinct from pointing at a non-existent node): both must be flagged
+// as dangling.
+func TestValidateSnapshot_EmptyEndpoints(t *testing.T) {
+	s := AssessmentSnapshot{
+		Nodes: []GraphNode{{ID: "a"}},
+		Edges: []GraphEdge{{ID: "e", From: "", To: ""}},
+	}
+	var dangling int
+	for _, p := range ValidateSnapshot(s) {
+		if p.Kind == ProblemDanglingEdge && p.Ref == "e" {
+			dangling++
+		}
+	}
+	if dangling != 2 {
+		t.Fatalf("empty From and To should each be flagged, got %d dangling_edge problems", dangling)
+	}
+}
+
+// TestValidateDiscoveryBundle_ValuelessWithoutRef covers a component that has
+// neither a value nor a ref: the problem must be located by its index since
+// there is no ref to name it.
+func TestValidateDiscoveryBundle_ValuelessWithoutRef(t *testing.T) {
+	b := DiscoveryBundle{Components: []ComponentObservation{{Kind: "host", Value: ""}}}
+	problems := ValidateDiscoveryBundle(b)
+	found := false
+	for _, p := range problems {
+		if p.Kind == ProblemEmptyValue && p.Ref == "components[0]" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("valueless ref-less component should be flagged by index, got %v", problems)
+	}
+}
+
 // TestValidateDeterministicOrder guards the "deterministic ordering in
 // serialized output" rule: the validators iterate record slices in order and
 // use maps only for membership, so the problem list — and the summary error —
