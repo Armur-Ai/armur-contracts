@@ -180,3 +180,38 @@ func NewEnvelope(ns Namespace, p Producer, kind string, payload any) (Envelope, 
 
 // Decode unmarshals the envelope payload into dst.
 func (e Envelope) Decode(dst any) error { return json.Unmarshal(e.Payload, dst) }
+
+// Validate checks that an envelope is structurally well-formed before its
+// payload is trusted. It is the complement of CheckEnvelope, which only judges
+// schema-version compatibility: a consumer typically runs Validate first (is
+// this a well-formed envelope at all?) and CheckEnvelope next (can I decode
+// this schema major?).
+//
+// It requires a parseable version, a namespace, a kind, and a payload that is
+// syntactically valid JSON, and it validates every attached EvidenceRef. The
+// payload's *shape* is not inspected here — that is Kind-specific and belongs to
+// the decoded record's own Validate (e.g. DiscoveryBundle.Validate). The checks
+// run in a fixed order so the returned error is deterministic.
+func (e Envelope) Validate() error {
+	if _, err := ParseVersion(e.Version); err != nil {
+		return fmt.Errorf("contracts: envelope version: %w", err)
+	}
+	if e.Namespace == "" {
+		return fmt.Errorf("contracts: envelope has an empty namespace")
+	}
+	if e.Kind == "" {
+		return fmt.Errorf("contracts: envelope has an empty kind")
+	}
+	if len(e.Payload) == 0 {
+		return fmt.Errorf("contracts: envelope has an empty payload")
+	}
+	if !json.Valid(e.Payload) {
+		return fmt.Errorf("contracts: envelope payload is not valid JSON")
+	}
+	for i, ref := range e.EvidenceRefs {
+		if err := ref.Validate(); err != nil {
+			return fmt.Errorf("contracts: envelope evidence_refs[%d]: %w", i, err)
+		}
+	}
+	return nil
+}
