@@ -19,6 +19,21 @@ const (
 	NSDhantra      Namespace = "dhantra"
 )
 
+// Valid reports whether n is one of the six known product namespaces.
+//
+// This is an opt-in strictness check for a consumer that wants to reject records
+// from an unrecognized producer; Envelope.Validate deliberately does NOT call it
+// and only requires a non-empty namespace, so that adding a seventh product
+// later stays an additive, non-breaking change for existing consumers.
+func (n Namespace) Valid() bool {
+	switch n {
+	case NSPentestSwarm, NSAkira, NSHayagriva, NSEngira, NSTrishul, NSDhantra:
+		return true
+	default:
+		return false
+	}
+}
+
 // Producer identifies who emitted a record (for attribution and provenance).
 type Producer struct {
 	Product    string `json:"product"`               // e.g. "trishul"
