@@ -74,6 +74,19 @@ const (
 	TrustUnknown  TrustStatus = "unknown"
 )
 
+// Valid reports whether t is one of the defined trust tiers. The empty string
+// is NOT valid: a record must state its trust level explicitly rather than
+// leave it to a zero-value default, so a consumer can reject an under-specified
+// producer at the boundary.
+func (t TrustStatus) Valid() bool {
+	switch t {
+	case TrustObserved, TrustAttested, TrustAsserted, TrustInferred, TrustUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // ClaimStatus keeps the three evidence tiers distinguishable. Nothing is ever a
 // bare "vulnerable=true": a tool result is Declared, an adjudicated source
 // weakness is AdjudicatedSource, and only a runtime demonstration is
@@ -87,6 +100,21 @@ const (
 	StatusRefuted           ClaimStatus = "refuted"
 	StatusUnknown           ClaimStatus = "unknown"
 )
+
+// Valid reports whether c is one of the defined evidence tiers. The empty
+// string is NOT valid: although several records document "defaults to
+// declared", that intent must be made explicit by setting StatusDeclared — a
+// bare zero value is an under-specified claim, not a declared one, and keeping
+// it invalid stops the three tiers (declared / adjudicated_source /
+// runtime_confirmed) from collapsing into an ambiguous default.
+func (c ClaimStatus) Valid() bool {
+	switch c {
+	case StatusDeclared, StatusAdjudicatedSource, StatusRuntimeConfirmed, StatusRefuted, StatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
 
 // Envelope is the versioned wrapper every exchanged record travels in. The
 // payload is an opaque JSON document whose shape is given by Kind.
