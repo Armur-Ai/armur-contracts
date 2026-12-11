@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -47,6 +48,37 @@ type EvidenceRef struct {
 	Digest            string `json:"digest,omitempty"`
 	Available         bool   `json:"available"`
 	UnavailableReason string `json:"unavailable_reason,omitempty"` // missing|expired|redacted
+}
+
+// The defined reasons an evidence blob is unavailable. Using these constants
+// avoids free-text typos that would defeat consumer-side handling.
+const (
+	EvidenceMissing  = "missing"  // the blob was never captured or has been deleted
+	EvidenceExpired  = "expired"  // the blob existed but its retention window lapsed
+	EvidenceRedacted = "redacted" // the blob was withheld on purpose (e.g. secrets)
+)
+
+// Validate enforces the "explicitly unavailable rather than silently empty"
+// invariant (see the type doc): a ref must carry an id, an unavailable ref must
+// give one of the defined reasons, and an available ref must not carry an
+// unavailable reason. It returns nil when the ref is well-formed.
+func (r EvidenceRef) Validate() error {
+	if r.ID == "" {
+		return fmt.Errorf("contracts: evidence ref has an empty id")
+	}
+	switch {
+	case r.Available && r.UnavailableReason != "":
+		return fmt.Errorf("contracts: evidence ref %q is available but carries unavailable_reason %q", r.ID, r.UnavailableReason)
+	case !r.Available:
+		switch r.UnavailableReason {
+		case EvidenceMissing, EvidenceExpired, EvidenceRedacted:
+		case "":
+			return fmt.Errorf("contracts: evidence ref %q is unavailable but gives no reason", r.ID)
+		default:
+			return fmt.Errorf("contracts: evidence ref %q has unknown unavailable_reason %q (want missing|expired|redacted)", r.ID, r.UnavailableReason)
+		}
+	}
+	return nil
 }
 
 // SourceRevisionRef is the immutable identity of a scanned/analyzed source
