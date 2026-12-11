@@ -40,3 +40,15 @@ func TestPersistsAcrossInstances(t *testing.T) {
 		t.Fatalf("kind = %q", got.Kind)
 	}
 }
+
+func TestFileUnsupportedKindRejected(t *testing.T) {
+	a, err := New(t.TempDir(), contracts.NSHayagriva, "DiscoveryBundle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, _ := contracts.NewEnvelope(contracts.NSHayagriva,
+		contracts.Producer{Product: "x"}, "CodeAnalysisBundle", struct{}{})
+	if _, err := a.Submit(context.Background(), env); err != contracts.ErrUnsupportedKind {
+		t.Fatalf("want ErrUnsupportedKind, got %v", err)
+	}
+}
